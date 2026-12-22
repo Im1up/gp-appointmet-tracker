@@ -51,7 +51,7 @@ function webVoice() {
 // the speech model the app fetches when voice is first turned on: too big for one file on Cloudflare, so it's split
 const PART = 24 * 1024 * 1024;
 const modelFile = existsSync(join(root, "voice-model")) && readdirSync(join(root, "voice-model")).find((f) => f.endsWith(".bin"));
-if (!modelFile) throw new Error("voice-model/ needs the Whisper model in it (see Voice in the README)");
+if (!modelFile) throw new Error("voice-model/ needs the Whisper model in it (see the README)");
 const model = readFileSync(join(root, "voice-model", modelFile));
 const modelSha = createHash("sha256").update(model).digest("hex");
 const voiceModel = { name: `whisper-${modelSha.slice(0, 10)}`, size: model.length, sha256: modelSha, parts: Math.ceil(model.length / PART) };

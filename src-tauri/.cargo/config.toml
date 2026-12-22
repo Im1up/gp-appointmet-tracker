@@ -1,5 +1,5 @@
 # How Whisper (whisper.cpp, C++) gets built into the app. It needs Visual Studio's C++ tools, plus
-# CMake and libclang from ../.build-tools (see "Voice" in the README for how to make that folder).
+# CMake and libclang from ../.build-tools (see "Build the Windows app" in the README).
 [build]
 rustflags = ["-C", "target-feature=+crt-static"] # nothing extra to install on other computers
 
