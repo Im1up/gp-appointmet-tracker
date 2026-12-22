@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Appointments Tracker</title>
+  <link rel="stylesheet" href="styles.css?v=25">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <a class="brand-mark" id="site-mark" href="#/today" aria-label="Go to Daily summary"></a>
+        <div class="brand-text">
+          <select class="site-select" id="site-select" aria-label="Site"></select>
+          <span class="brand-sub">Appointments tracker</span>
+        </div>
+      </div>
+      <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+      <div class="save-state" id="save-state"></div>
+    </div>
+  </header>
+
+  <div id="update-banner" class="sync-banner" hidden></div>
+  <div id="sync-banner" class="sync-banner" hidden></div>
+  <main id="view" class="page"></main>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <div class="cell-hint" id="cell-hint" role="alert" hidden></div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <dialog class="dialog" id="dialog" aria-labelledby="dialog-title"></dialog>
+
+  <!-- npm run build sets each ?v= from the file's contents, so there's nothing to bump by hand -->
+  <script src="data/sites.js?v=7"></script>
+  <script src="data/version.js?v=1019"></script>
+  <script src="xls.js"></script>
+  <script src="voice.js"></script>
+  <script src="voice-web.js"></script>
+  <script src="app.js?v=35"></script>
+</body>
+</html>

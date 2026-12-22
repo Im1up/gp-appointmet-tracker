@@ -1,0 +1,21 @@
+# How Whisper (whisper.cpp, C++) gets built into the app. It needs Visual Studio's C++ tools, plus
+# CMake and libclang from ../.build-tools (see "Voice" in the README for how to make that folder).
+[build]
+rustflags = ["-C", "target-feature=+crt-static"] # nothing extra to install on other computers
+
+[env]
+CMAKE = { value = "../.build-tools/Scripts/cmake.exe", relative = true }
+LIBCLANG_PATH = { value = "../.build-tools/Lib/site-packages/clang/native", relative = true }
+# built for any processor since about 2013, not just the one it's compiled on
+GGML_NATIVE = "OFF"
+GGML_AVX = "ON"
+GGML_AVX2 = "ON"
+GGML_FMA = "ON"
+GGML_F16C = "ON"
+GGML_BMI2 = "ON"
+GGML_OPENMP = "OFF"
+CMAKE_POLICY_DEFAULT_CMP0091 = "NEW"
+CMAKE_MSVC_RUNTIME_LIBRARY = "MultiThreaded"
+# without these it's built unoptimised, and takes ten times as long to understand anything
+CMAKE_C_FLAGS_RELEASE = "/O2 /Ob2 /DNDEBUG /MT"
+CMAKE_CXX_FLAGS_RELEASE = "/O2 /Ob2 /DNDEBUG /MT"

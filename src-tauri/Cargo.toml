@@ -1,0 +1,28 @@
+[package]
+name = "appointments-tracker"
+version = "1.0.29"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+serde_json = "1"
+# plays the recorded replies (src/replies.rs)
+nanomp3 = { version = "0.2", default-features = false, features = ["alloc"] }
+# understands speech on this computer, with no internet (src/ears.rs); .cargo/config.toml has its build settings
+whisper-rs = { version = "0.16", default-features = false }
+# the microphone, Windows' own voices and system-wide shortcuts (src/ears.rs, src/voice.rs)
+windows = { version = "0.62", features = [
+  "Win32_Foundation", "Win32_Media_Audio", "Win32_Media_Speech", "Win32_System_Com", "Win32_System_Diagnostics_Debug",
+  "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+] }
+
+# keep the download small
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,9 @@
+# Copy this to wrangler.toml and fill in your own project name and database. wrangler.toml isn't kept in Git.
+name = "your-project"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-10-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "your-database"
+database_id = "the ID that `npx wrangler d1 create your-database` prints"

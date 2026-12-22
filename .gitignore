@@ -1,0 +1,37 @@
+# your own practices, addresses and database (copy the .example files)
+data/sites.js
+data/site-ids.mjs
+wrangler.toml
+src-tauri/tauri.site.conf.json
+*.private.*
+PRODUCT.md
+migrations/
+
+# secrets and local state
+.dev.vars*
+.env*
+.wrangler/
+
+# copies of the practices' real figures
+backups/
+*.sql.bak
+
+# made by a build, or downloaded (the README says how)
+node_modules/
+dist/
+app-dist/
+.build-tools/
+voice-model/
+src-tauri/target/
+src-tauri/gen/
+__pycache__/
+*.exe
+
+# working notes
+graphify-out/
+.impeccable/
+.claude/
+CLAUDE*.md
+AGENTS.md
+.mcp.json
+.vscode/

@@ -1,0 +1,14 @@
+{
+  "name": "appointments-tracker",
+  "private": true,
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "preview": "npm run build && wrangler pages dev dist --port 8788",
+    "deploy": "npm run build && wrangler pages deploy --branch main",
+    "app": "node tools/build.mjs --app && tauri build --config src-tauri/tauri.site.conf.json"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4",
+    "wrangler": "^4.0.0"
+  }
+}
