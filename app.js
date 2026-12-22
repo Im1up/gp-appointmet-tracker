@@ -734,10 +734,6 @@
     }
     return out;
   }
-  function weekOf(iso) {
-    const monday = addDays(iso, -((dow(iso) + 6) % 7));
-    return WEEKDAYS.map((d) => addDays(monday, d - 1));
-  }
   function months() { return [...new Set(Object.keys(state.days).map((d) => d.slice(0, 7)).concat(todayISO().slice(0, 7)))].sort(); }
   function nextMonth(ym) { const [y, m] = ym.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`; }
   function parseDateText(s) {
@@ -1296,7 +1292,7 @@
     rec.at = new Date().toISOString();
     if (f === "appts" && iso === todayISO()) {
       const e = state.days[iso];
-      if (left === 0 && !e.lastAt) { e.lastAt = nowTime(); rec.lastAuto = true; }
+      if (left === 0 && (!e.lastAt || rec.lastAuto)) { e.lastAt = nowTime(); rec.lastAuto = true; }
       else if (left > 0 && rec.lastAuto) { delete e.lastAt; delete rec.lastAuto; } // pressed by mistake and put back
     }
     commit();
@@ -1338,7 +1334,7 @@
     $("#live-ea-of").textContent = `of ${totals.ea[1].toLocaleString("en-GB")}`;
     const rec = state.live[iso];
     const at = rec && rec.at ? new Date(rec.at) : null;
-    $("#live-at").textContent = at && !isNaN(at) ? `Last changed ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "No changes yet";
+    $("#live-at").textContent = at && !isNaN(at) ? `Last changed ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : liveChanged(iso) ? "" : "No changes yet";
     $("#live-reset").disabled = !liveChanged(iso);
     paintLastAppt(iso, keepFocused);
     paintDayClock();
@@ -1589,11 +1585,44 @@
     return { c, ctx, text, rr, icon, pill };
   }
 
+  // when the last GP appt and the last appt of any kind went, from the day's Live count: a time,
+  // "3 left", "All used" if the time isn't known, or "–" if the Live count wasn't used that day
+  function lastUsed(iso) {
+    const e = state.days[iso], rec = state.live[iso] || {};
+    const counts = LIVE_FIELDS.map(([f]) => [f, liveCount(iso, f)]).filter(([, c]) => c);
+    const changed = (c) => c.left !== c.start;
+    const gp = (counts.find(([f]) => f === "appts") || [])[1];
+    const gpUsed = !!gp && changed(gp);
+    const typed = isTime(e.lastAt) && !rec.lastAuto; // a time typed on the sheet always wins
+    const gpAt = isTime(e.lastAt) && (typed || !gp || gp.left === 0) ? e.lastAt : null;
+
+    const left = counts.reduce((n, [, c]) => n + c.left, 0);
+    const at = rec.at ? new Date(rec.at) : null; // the last press, which was the last appt going once nothing's left
+    const pressed = !!at && !isNaN(at);
+    const sameDay = pressed && `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}` === iso; // not a correction made later
+    const pressAt = sameDay ? `${pad(at.getHours())}:${pad(at.getMinutes())}` : null;
+    let all = "–";
+    if (counts.some(([, c]) => changed(c))) {
+      if (left > 0) all = pressed ? `${left} left` : "–"; // a report alone says nothing about SDA, EA and Resp hub
+      else all = pressAt ? (gpAt && gpAt > pressAt ? gpAt : pressAt) : "All used";
+    }
+    return { gp: gpAt || (!gpUsed ? "–" : gp.left > 0 ? `${gp.left} left` : "All used"), all };
+  }
+
+  // the day's facts, the same in the image and the text
+  function snapshotFacts(iso) {
+    const e = state.days[iso], used = lastUsed(iso);
+    const n = (x) => show(isNum(x) ? x : null);
+    return {
+      counts: [["Appts available on the day", n(e.appts)], ["EA", n(e.ea)], ["Resp hub", n(e.resp)], ["SDA", n(e.sda)]],
+      times: [["Last GP appt used", used.gp], ["Last appt used overall", used.all]],
+    };
+  }
+
   function drawSnapshot(iso) {
-    const f = dayFacts(iso);
-    const e = f.e;
-    const W = 1200, P = 48, GAP = 20, H = 720;
-    const { c, ctx, text, rr, icon, pill } = snapCanvas(W, H);
+    const { counts, times } = snapshotFacts(iso);
+    const W = 1200, P = 48, GAP = 20, H = 504;
+    const { c, ctx, text, rr } = snapCanvas(W, H);
 
     // header
     text(state.practice, P, P + 26, 26, 700, SNAP.text);
@@ -1602,69 +1631,17 @@
     text(`Snapshot taken ${fmt(todayISO(), { day: "numeric", month: "short" })} at ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`, W - P, P + 56, 15, 400, SNAP.text3, "right");
     ctx.fillStyle = SNAP.line; ctx.fillRect(P, P + 80, W - 2 * P, 1);
 
-    let y = P + 104;
-    const bw = (W - 2 * P - 2 * GAP) / 3;
-    const verdict = (st, kind, t) => (st ? `${STATUS_TEXT[kind][st]} · target ${t}` : `Target ${t}`);
-    const big = [
-      ["Appts available on the day", show(f.appts), f.aSt, verdict(f.aSt, "appts", apptsTarget(iso))],
-      ["EA total (SDA + EA + Resp hub)", show(f.ea), f.eSt, verdict(f.eSt, "plain", eaTarget(iso))],
-      ["Total on the day", show(f.total), f.tSt, verdict(f.tSt, "plain", totalTarget(iso))],
-    ];
-    big.forEach(([label, value, st, v], i) => {
-      const x = P + i * (bw + GAP);
-      rr(x, y, bw, 192, 14, SNAP.panel);
-      text(label, x + 24, y + 38, 17, 600, SNAP.text2);
-      text(value, x + 24, y + 116, 66, 700, SNAP.text);
-      pill(st, v, x + 24, y + 136);
-    });
-
-    y += 192 + GAP;
-    const sessions = [e.gp, e.locum, e.anp].map((v) => show(isNum(v) ? v : null)).join("  ·  ");
-    let routineV = "–", routineSub = dayOver(iso) ? "Not entered yet" : `Due by ${DAY_END}`, routineSt = dayOver(iso) ? "warning" : null;
-    if (f.routineDate) {
-      routineV = fmtShort(f.routineDate);
-      routineSt = f.routineOver <= 0 ? "good" : "critical";
-      routineSub = f.routineOver <= 0 ? `Within ${routineSpan()}` : `${f.routineOver} day${f.routineOver === 1 ? "" : "s"} past ${routineSpan()}`;
-    }
-    const small = [
-      ["Klinik forms (end of day)", show(isNum(e.klinik) ? e.klinik : null), null, isNum(f.mtd) ? `Month to date: ${f.mtd.toLocaleString("en-GB")}` : "Month to date: –"],
-      ["Sessions", sessions, null, "GP  ·  Locum  ·  ANP"],
-      ["Next routine date", routineV, routineSt, routineSub],
-    ];
-    small.forEach(([label, value, st, sub], i) => {
-      const x = P + i * (bw + GAP);
-      rr(x, y, bw, 132, 14, SNAP.panel);
-      text(label, x + 24, y + 36, 17, 600, SNAP.text2);
-      text(value, x + 24, y + 84, 36, 700, SNAP.text);
-      if (st) { icon(st, x + 24, y + 98, 18, SNAP[st].ink); text(sub, x + 48, y + 113, 15, 600, SNAP[st].ink); }
-      else text(sub, x + 24, y + 113, 15, 400, SNAP.text3);
-    });
-
-    // this week
-    y += 132 + 34;
-    text("This week", P, y, 18, 650, SNAP.text);
-    y += 14;
-    const week = weekOf(iso);
-    const cw = (W - 2 * P) / 5;
-    rr(P, y, W - 2 * P, 128, 14, SNAP.panel);
-    week.forEach((d, i) => {
-      const x = P + i * cw;
-      if (i) { ctx.fillStyle = SNAP.line; ctx.fillRect(x, y + 16, 1, 96); }
-      const de = state.days[d];
-      const isSel = d === iso;
-      text(fmtShort(d), x + 22, y + 34, 15, isSel ? 700 : 600, isSel ? SNAP.text : SNAP.text2);
-      if (!de) { text("No entry", x + 22, y + 76, 16, 400, SNAP.text3); return; }
-      if (de.closed) { text("Closed", x + 22, y + 76, 18, 600, SNAP.text3); text("Bank holiday", x + 22, y + 102, 14, 400, SNAP.text3); return; }
-      const ast = apptsStatus(de.appts, d), tot = totalOnDay(de), tst = totalStatus(tot, d);
-      const future = d > todayISO();
-      const ink = (st) => (st ? SNAP[st].ink : SNAP.text);
-      if (ast) icon(ast, x + 22, y + 56, 20, ink(ast));
-      const w = text(show(isNum(de.appts) ? de.appts : null), x + (ast ? 50 : 22), y + 76, 26, 700, ink(ast));
-      text(future ? "appts (planned)" : "appts", x + (ast ? 56 : 28) + w, y + 76, 14, 400, SNAP.text3);
-      if (tst) icon(tst, x + 22, y + 88, 16, ink(tst));
-      text(`Total ${show(tot)}`, x + (tst ? 46 : 22), y + 102, 15, 600, ink(tst));
-    });
-
+    const row = (items, y, h, size) => {
+      const bw = (W - 2 * P - (items.length - 1) * GAP) / items.length;
+      items.forEach(([label, value], i) => {
+        const x = P + i * (bw + GAP);
+        rr(x, y, bw, h, 14, SNAP.panel);
+        text(label, x + 24, y + 38, 17, 600, SNAP.text2);
+        text(value, x + 24, y + h - 28, size, 700, SNAP.text);
+      });
+    };
+    row(counts, P + 104, 148, 66);
+    row(times, P + 104 + 148 + GAP, 136, 48);
     return c;
   }
 
@@ -1778,21 +1755,8 @@
   }
 
   function snapshotText(iso) {
-    const f = dayFacts(iso);
-    const e = f.e;
-    const v = (st, kind, t) => (st ? `target ${t} – ${STATUS_TEXT[kind][st].toLowerCase()}` : `target ${t}`);
-    const n = (x) => show(isNum(x) ? x : null);
-    let routine = "not entered";
-    if (f.routineDate) routine = `${fmtShort(f.routineDate)} (${f.routineOver <= 0 ? `within ${routineSpan()}` : `${f.routineOver} days past ${routineSpan()}`})`;
-    return [
-      `${state.practice} – ${fmtLong(iso)}`,
-      `Appts available on the day: ${show(f.appts)} (${v(f.aSt, "appts", apptsTarget(iso))})`,
-      `EA total: ${show(f.ea)} (SDA ${n(e.sda)}, EA ${n(e.ea)}, Resp hub ${n(e.resp)}; ${v(f.eSt, "plain", eaTarget(iso))})`,
-      `Total on the day: ${show(f.total)} (${v(f.tSt, "plain", totalTarget(iso))})`,
-      `Klinik forms: ${n(e.klinik)} (month to date ${show(f.mtd)})`,
-      `Sessions: GP ${n(e.gp)}, Locum ${n(e.locum)}, ANP ${n(e.anp)}`,
-      `Next routine date: ${routine}`,
-    ].join("\n");
+    const { counts, times } = snapshotFacts(iso);
+    return [`${state.practice} – ${fmtLong(iso)}`, ...[...counts, ...times].map(([label, value]) => `${label}: ${value}`)].join("\n");
   }
 
   function openSnapshot(iso) {
@@ -2580,9 +2544,10 @@
       };
       if (kind === "left") {
         if (onDay !== null) {
-          const rec = liveRec();
+          const rec = liveRec(), was = liveCount(iso, "appts");
           rec.appts = e.appts - onDay;
-          rec.at = new Date().toISOString();
+          // `at` is when someone last pressed. If the report takes the last ones off, nobody knows when they went
+          if (was && was.left !== onDay && LIVE_FIELDS.every(([f]) => { const c = liveCount(iso, f); return !c || c.left === 0; })) delete rec.at;
         }
       } else if (onDay !== null) e.appts = onDay;
       if (kind === "start") {
